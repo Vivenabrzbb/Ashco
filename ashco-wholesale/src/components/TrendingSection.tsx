@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import Link from 'next/link';
 import { useCart } from './CartProvider';
 import { formatGBP, type Product } from '@/lib/types';
 
@@ -62,7 +63,9 @@ export function TrendingSection({ products }: { products: Product[] }) {
                   Trending
                 </span>
                 <h3 className="font-display text-2xl font-extrabold text-ink sm:text-3xl">
-                  {current.name}
+                  <Link href={`/product/${current.id}`} className="hover:underline">
+                    {current.name}
+                  </Link>
                 </h3>
                 <p className="mt-1 text-sm text-ink/70">{current.category}</p>
               </div>

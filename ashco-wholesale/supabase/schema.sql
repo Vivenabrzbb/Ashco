@@ -22,7 +22,9 @@ create table if not exists orders (
   address_line1 text not null,
   address_line2 text,
   city text not null,
+  county text,
   postcode text not null,
+  order_notes text,
   status text not null default 'pending', -- pending | confirmed | paid | cancelled
   subtotal_pence integer not null,
   created_at timestamptz not null default now()

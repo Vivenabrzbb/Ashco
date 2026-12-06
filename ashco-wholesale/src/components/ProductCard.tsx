@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useCart } from './CartProvider';
 import { formatGBP, TAG_LABELS, type Product } from '@/lib/types';
 
@@ -19,7 +20,11 @@ export function ProductCard({ product }: { product: Product }) {
 
   return (
     <div className="group flex flex-col rounded-2xl border border-line bg-panel transition hover:border-signal/50">
-      <div className="relative aspect-square w-full overflow-hidden rounded-t-2xl bg-line">
+      <Link
+        href={`/product/${product.id}`}
+        aria-label={`View ${product.name}`}
+        className="relative block aspect-square w-full overflow-hidden rounded-t-2xl bg-line"
+      >
         {product.image_url ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img
@@ -44,14 +49,18 @@ export function ProductCard({ product }: { product: Product }) {
             Out of stock
           </div>
         )}
-      </div>
+      </Link>
 
       <div className="flex flex-1 flex-col gap-1.5 p-3 sm:gap-2 sm:p-5">
         <span className="text-xs font-medium uppercase tracking-wide text-ash">
           {product.category || 'Uncategorised'}
           {product.subcategory ? ` · ${product.subcategory}` : ''}
         </span>
-        <h3 className="-mt-1 font-display text-sm font-bold text-paper sm:text-lg">{product.name}</h3>
+        <h3 className="-mt-1 font-display text-sm font-bold text-paper sm:text-lg">
+          <Link href={`/product/${product.id}`} className="hover:text-signal">
+            {product.name}
+          </Link>
+        </h3>
         <p className="hidden flex-1 text-sm leading-relaxed text-ash sm:block">{product.description}</p>
 
         <div className="mt-1 flex flex-col gap-1.5 sm:mt-3 sm:flex-row sm:items-center sm:justify-between sm:gap-2">
