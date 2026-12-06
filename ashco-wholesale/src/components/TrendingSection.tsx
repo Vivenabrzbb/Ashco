@@ -35,7 +35,7 @@ export function TrendingSection({ products }: { products: Product[] }) {
           <span className="flex h-8 w-8 items-center justify-center rounded-full bg-signal text-sm font-bold text-ink">
             🔥
           </span>
-          <h2 className="font-display text-2xl font-bold text-paper">Trending now</h2>
+          <h2 className="font-display text-2xl font-bold text-paper">More trending</h2>
         </div>
 
         <div className="relative overflow-hidden rounded-2xl border border-line bg-panel">
