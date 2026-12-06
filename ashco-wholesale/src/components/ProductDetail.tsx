@@ -31,6 +31,16 @@ export function ProductDetail({
     selected.image_url || varieties.find((v) => v.image_url)?.image_url || null;
   const inBasket = lines.find((l) => l.product_id === selected.id)?.quantity ?? 0;
 
+  // A flavour's image is only useful inside a tile when it is distinct from
+  // the other flavours' images. Most flavours share one poster image, so
+  // those tiles show name + price only.
+  const imageCounts = new Map<string, number>();
+  for (const v of varieties) {
+    if (v.image_url) imageCounts.set(v.image_url, (imageCounts.get(v.image_url) ?? 0) + 1);
+  }
+  const hasDistinctImage = (v: Product) =>
+    !!v.image_url && (imageCounts.get(v.image_url) ?? 0) === 1;
+
   function selectFlavour(id: string) {
     setSelectedId(id);
     setQuantity(1);
@@ -85,15 +95,20 @@ export function ProductDetail({
         )}
       </div>
 
-      {/* Flavour picker — small tappable pills directly under the picture */}
+      {/* Flavour picker — bordered variant tiles, like the reference phone
+          page: name on top, price below; selected tile has a dark prominent
+          border. All flavours in a range usually share one poster image, so
+          tiles tell flavours apart by name and price, not by picture. */}
       {isRange && (
         <div className="mt-5">
-          <p className="text-sm font-bold text-paper">
-            Flavour: <span className="text-signal">{flavourLabel(selected.name)}</span>
+          <p className="text-base font-bold text-paper">
+            Selected Flavour:{' '}
+            <span className="font-extrabold">{flavourLabel(selected.name)}</span>
           </p>
-          <div className="mt-3 flex flex-wrap gap-2" role="group" aria-label="Choose a flavour">
+          <div className="mt-3 grid grid-cols-3 gap-2 sm:grid-cols-4" role="group" aria-label="Choose a flavour">
             {varieties.map((variety) => {
               const isSelected = variety.id === selectedId;
+              const distinctImage = hasDistinctImage(variety);
               return (
                 <button
                   key={variety.id}
@@ -101,13 +116,29 @@ export function ProductDetail({
                   disabled={!variety.in_stock}
                   onClick={() => selectFlavour(variety.id)}
                   aria-pressed={isSelected}
-                  className={`rounded-full border px-4 py-2 text-sm font-bold transition ${
+                  className={`flex flex-col items-center justify-center rounded-xl border bg-panel px-2 py-3 text-center transition ${
                     isSelected
-                      ? 'border-signal bg-signal text-ink'
-                      : 'border-line bg-panel text-paper hover:border-signal/50'
-                  } disabled:cursor-not-allowed disabled:opacity-50`}
+                      ? 'border-2 border-paper shadow-sm'
+                      : 'border border-line hover:border-paper/60'
+                  } disabled:cursor-not-allowed disabled:opacity-40`}
                 >
-                  {flavourLabel(variety.name)}
+                  {distinctImage && variety.image_url ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={variety.image_url}
+                      alt=""
+                      className="mb-2 h-12 w-12 rounded-lg object-cover"
+                    />
+                  ) : null}
+                  <span className="text-sm font-bold leading-tight text-paper">
+                    {flavourLabel(variety.name)}
+                  </span>
+                  <span className="mt-1 text-xs font-bold text-signal">
+                    {formatGBP(variety.price_pence)}
+                  </span>
+                  {!variety.in_stock && (
+                    <span className="mt-1 text-xs font-bold text-ash">Out of stock</span>
+                  )}
                 </button>
               );
             })}
