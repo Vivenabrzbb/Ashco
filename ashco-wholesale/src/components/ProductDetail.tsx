@@ -30,7 +30,7 @@ export function ProductDetail({
     selected.image_url || varieties.find((v) => v.image_url)?.image_url || null;
   const inBasket = lines.find((l) => l.product_id === selected.id)?.quantity ?? 0;
 
-  function handleAdd(event: React.FormEvent) {
+  function handleAdd(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const quantity = Number(new FormData(event.currentTarget).get('quantity'));
     if (!Number.isSafeInteger(quantity) || quantity < 1) return;
