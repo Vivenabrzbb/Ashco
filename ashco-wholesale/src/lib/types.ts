@@ -56,6 +56,32 @@ export const VAT_RATE = 0.2;
 export const MIN_ORDER_SUBTOTAL_PENCE = 10000; // £100
 export const MAX_ORDER_SUBTOTAL_PENCE = 1000000; // £10,000
 
+// Fulfilment (confirmed by the shop owner, 6 Dec 2026):
+// minimum order £100. Orders of £100–£500 can be collected from the shop;
+// orders over £500 are delivered personally by the shop (not a courier).
+// No delivery fee is charged at checkout — the delivery charge is confirmed
+// when the shop contacts the customer to confirm the order.
+export type FulfilmentMethod = 'collection' | 'delivery';
+
+export const COLLECTION_MAX_SUBTOTAL_PENCE = 50000; // £500
+
+export const COLLECTION_POINT = {
+  name: 'Ashco Wholesale Ltd',
+  address_line1: '11 London Road',
+  city: 'Horndean',
+  county: 'Hampshire',
+  postcode: 'PO8 0BN',
+  phone: '07495 858880 / 07702 289782',
+};
+
+export const COLLECTION_POINT_ADDRESS =
+  'Ashco Wholesale Ltd, 11 London Road, Horndean PO8 0BN';
+
+export const FULFILMENT_LABELS: Record<FulfilmentMethod, string> = {
+  collection: 'Collect from shop',
+  delivery: 'Deliver to me',
+};
+
 export type Product = {
   id: string;
   name: string;
@@ -82,11 +108,14 @@ export type CheckoutPayload = {
   customer_name: string;
   customer_email: string;
   customer_phone: string;
-  address_line1: string;
-  address_line2: string;
-  city: string;
+  fulfilment_method: FulfilmentMethod;
+  // Delivery address — required for delivery, not sent for collection
+  // (the API fills in the collection point instead).
+  address_line1?: string;
+  address_line2?: string;
+  city?: string;
   county?: string;
-  postcode: string;
+  postcode?: string;
   order_notes?: string;
 };
 
@@ -96,6 +125,8 @@ export type Order = {
   customer_name: string;
   customer_email: string;
   customer_phone: string | null;
+  fulfilment_method: FulfilmentMethod | null; // null on orders placed before fulfilment was recorded
+  collection_point: string | null;
   address_line1: string;
   address_line2: string | null;
   city: string;

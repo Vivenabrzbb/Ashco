@@ -40,6 +40,30 @@ export async function sendInvoiceEmails(order: Order, items: OrderItem[], pdfByt
     </p>
   `;
 
+  const isCollection = order.fulfilment_method === 'collection';
+  const collectionPoint =
+    order.collection_point || 'Ashco Wholesale Ltd, 11 London Road, Horndean PO8 0BN';
+
+  const fulfilmentHtml = isCollection
+    ? `<p style="color:#444;"><strong>Collect from shop:</strong><br/>
+      ${escapeHtml(collectionPoint)}<br/>
+      Tel: 07495 858880 / 07702 289782<br/>
+      <span style="color:#888;">We&apos;ll contact you when your order is ready to collect. No delivery fee.</span></p>`
+    : `<p style="color:#444;"><strong>Delivery address:</strong><br/>
+      ${escapeHtml(order.address_line1)}<br/>
+      ${order.address_line2 ? escapeHtml(order.address_line2) + '<br/>' : ''}
+      ${escapeHtml(order.city)}, ${escapeHtml(order.postcode)}</p>
+      <p style="color:#444;">Delivered personally by the shop — not a courier. No delivery charge
+      is added at checkout; the delivery charge will be confirmed when the shop contacts you.</p>`;
+
+  const ownerFulfilmentHtml = isCollection
+    ? `<p style="color:#444;"><strong>Fulfilment: COLLECT from shop</strong><br/>
+      ${escapeHtml(collectionPoint)}</p>`
+    : `<p style="color:#444;"><strong>Fulfilment: DELIVER to</strong><br/>
+      ${escapeHtml(order.address_line1)}<br/>
+      ${order.address_line2 ? escapeHtml(order.address_line2) + '<br/>' : ''}
+      ${escapeHtml(order.city)}, ${escapeHtml(order.postcode)}</p>`;
+
   const customerHtml = `
     <div style="font-family:Arial,sans-serif;max-width:560px;margin:0 auto;">
       <h2 style="color:#0A0A0A;">Thanks for your order, ${escapeHtml(order.customer_name)}</h2>
@@ -56,10 +80,7 @@ export async function sendInvoiceEmails(order: Order, items: OrderItem[], pdfByt
         <tbody>${itemsHtml}</tbody>
       </table>
       ${totalsHtml}
-      <p style="color:#444;">Delivery address:<br/>
-      ${escapeHtml(order.address_line1)}<br/>
-      ${order.address_line2 ? escapeHtml(order.address_line2) + '<br/>' : ''}
-      ${escapeHtml(order.city)}, ${escapeHtml(order.postcode)}</p>
+      ${fulfilmentHtml}
     </div>
   `;
 
@@ -68,9 +89,7 @@ export async function sendInvoiceEmails(order: Order, items: OrderItem[], pdfByt
       <h2 style="color:#0A0A0A;">New order: ${order.invoice_number}</h2>
       <p style="color:#444;"><strong>${escapeHtml(order.customer_name)}</strong><br/>
       ${escapeHtml(order.customer_email)}${order.customer_phone ? ' · ' + escapeHtml(order.customer_phone) : ''}</p>
-      <p style="color:#444;">${escapeHtml(order.address_line1)}<br/>
-      ${order.address_line2 ? escapeHtml(order.address_line2) + '<br/>' : ''}
-      ${escapeHtml(order.city)}, ${escapeHtml(order.postcode)}</p>
+      ${ownerFulfilmentHtml}
       <table style="width:100%;border-collapse:collapse;margin:20px 0;">
         <thead>
           <tr style="border-bottom:2px solid #0A0A0A;">
