@@ -2,14 +2,12 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { useCart } from './CartProvider';
 import { formatGBP, type Product } from '@/lib/types';
 
 const SLIDE_DURATION_MS = 4500;
 
 export function TrendingSection({ products }: { products: Product[] }) {
   const trending = products.filter((p) => p.tag === 'trending' && p.in_stock);
-  const { addItem } = useCart();
   const [index, setIndex] = useState(0);
 
   useEffect(() => {
@@ -35,7 +33,7 @@ export function TrendingSection({ products }: { products: Product[] }) {
           <span className="flex h-8 w-8 items-center justify-center rounded-full bg-signal text-sm font-bold text-ink">
             🔥
           </span>
-          <h2 className="font-display text-2xl font-bold text-paper">Trending now</h2>
+          <h2 className="font-display text-2xl font-bold text-paper">More trending</h2>
         </div>
 
         <div className="relative overflow-hidden rounded-2xl border border-line bg-panel">
@@ -74,18 +72,12 @@ export function TrendingSection({ products }: { products: Product[] }) {
                 <span className="font-display text-2xl font-extrabold text-signal">
                   {formatGBP(current.price_pence)}
                 </span>
-                <button
-                  onClick={() =>
-                    addItem({
-                      product_id: current.id,
-                      name: current.name,
-                      price_pence: current.price_pence,
-                    })
-                  }
+                <Link
+                  href={`/product/${current.id}`}
                   className="rounded-full bg-signal px-5 py-2.5 text-sm font-bold text-ink transition hover:bg-signalDim"
                 >
-                  Add to cart
-                </button>
+                  View product
+                </Link>
               </div>
             </div>
 

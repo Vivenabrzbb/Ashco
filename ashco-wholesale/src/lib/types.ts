@@ -89,6 +89,9 @@ export type Product = {
   price_pence: number;
   image_url: string | null;
   in_stock: boolean;
+  // Flagged as Trending in /admin — shows in the "Trending now" banner on
+  // the homepage. Added 6 Dec 2026; see supabase/migrations/20261206_is_trending.sql.
+  is_trending: boolean;
   tag: ProductTag;
   category: string;
   subcategory: string | null;
