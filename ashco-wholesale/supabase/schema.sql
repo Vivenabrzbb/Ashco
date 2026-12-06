@@ -25,6 +25,8 @@ create table if not exists orders (
   county text,
   postcode text not null,
   order_notes text,
+  fulfilment_method text, -- 'collection' | 'delivery' (null on orders placed before this was recorded)
+  collection_point text, -- shop address, only set for collection orders
   status text not null default 'pending', -- pending | confirmed | paid | cancelled
   subtotal_pence integer not null,
   created_at timestamptz not null default now()

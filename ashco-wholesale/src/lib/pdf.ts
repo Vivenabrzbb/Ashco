@@ -52,9 +52,17 @@ export async function generateInvoicePdf(order: Order, items: OrderItem[]): Prom
     page.drawText(order.customer_phone, { x: rightColX, y, size: 10, font, color: GREY });
     y -= 14;
   }
-  const addressLines = [order.address_line1, order.address_line2 || '', `${order.city}, ${order.postcode}`].filter(
-    Boolean
-  );
+  // Collection orders are picked up from the shop — show the collection
+  // point instead of a delivery address.
+  const isCollection = order.fulfilment_method === 'collection';
+  const addressLines = isCollection
+    ? [
+        'Collect from:',
+        order.collection_point || 'Ashco Wholesale Ltd, 11 London Road, Horndean PO8 0BN',
+      ]
+    : [order.address_line1, order.address_line2 || '', `${order.city}, ${order.postcode}`].filter(
+        Boolean
+      );
   for (const line of addressLines) {
     page.drawText(line, { x: rightColX, y, size: 10, font, color: GREY, maxWidth: 200 });
     y -= 14;
@@ -104,13 +112,18 @@ export async function generateInvoicePdf(order: Order, items: OrderItem[]): Prom
     font,
     color: GREY,
   });
-  page.drawText('and arrange payment before dispatch.', {
-    x: margin,
-    y: noteY - 13,
-    size: 9,
-    font,
-    color: GREY,
-  });
+  page.drawText(
+    order.fulfilment_method === 'collection'
+      ? 'and arrange payment before collection.'
+      : 'and arrange payment before dispatch.',
+    {
+      x: margin,
+      y: noteY - 13,
+      size: 9,
+      font,
+      color: GREY,
+    }
+  );
 
   page.drawText('Sub-Total (net)', { x: width - margin - 190, y, size: 10, font, color: GREY });
   page.drawText(formatGBP(order.subtotal_pence), {
@@ -167,13 +180,18 @@ export async function generateInvoicePdf(order: Order, items: OrderItem[]): Prom
     font,
     color: GREY,
   });
-  page.drawText('and arrange payment before dispatch.', {
-    x: rightFooterX,
-    y: footerY - 32,
-    size: 9,
-    font,
-    color: GREY,
-  });
+  page.drawText(
+    order.fulfilment_method === 'collection'
+      ? 'and arrange payment before collection.'
+      : 'and arrange payment before dispatch.',
+    {
+      x: rightFooterX,
+      y: footerY - 32,
+      size: 9,
+      font,
+      color: GREY,
+    }
+  );
 
   return pdfDoc.save();
 }

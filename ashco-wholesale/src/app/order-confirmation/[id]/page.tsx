@@ -117,6 +117,33 @@ export default async function OrderConfirmationPage({
               </span>
             </div>
           </div>
+
+          <div className="mt-4 border-t border-line pt-4 text-left">
+            {typedOrder.fulfilment_method === 'collection' ? (
+              <p className="text-sm text-ash">
+                <span className="font-bold text-paper">
+                  Collect from shop:{' '}
+                </span>
+                {typedOrder.collection_point ||
+                  'Ashco Wholesale Ltd, 11 London Road, Horndean PO8 0BN'}
+                . The shop will contact you when your order is ready to collect.
+              </p>
+            ) : (
+              <p className="text-sm text-ash">
+                <span className="font-bold text-paper">
+                  Deliver to:{' '}
+                </span>
+                {typedOrder.address_line1}
+                {typedOrder.address_line2
+                  ? `, ${typedOrder.address_line2}`
+                  : ''}
+                , {typedOrder.city}, {typedOrder.postcode}. Delivered
+                personally by the shop — not a courier. No delivery charge is
+                added at checkout; the delivery charge will be confirmed when
+                the shop contacts you.
+              </p>
+            )}
+          </div>
         </div>
 
         <div className="mt-8">

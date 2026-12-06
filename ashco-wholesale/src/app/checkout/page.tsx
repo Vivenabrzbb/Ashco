@@ -6,14 +6,20 @@ import Link from 'next/link';
 import { Header } from '@/components/Header';
 import { useCart } from '@/components/CartProvider';
 import {
+  COLLECTION_MAX_SUBTOTAL_PENCE,
+  COLLECTION_POINT,
   formatGBP,
   MAX_ORDER_SUBTOTAL_PENCE,
   MIN_ORDER_SUBTOTAL_PENCE,
+  type FulfilmentMethod,
 } from '@/lib/types';
 
 export default function CheckoutPage() {
   const { lines, subtotalPence, clear } = useCart();
   const router = useRouter();
+
+  // Collection is for orders of £500 or less (and the £100 minimum still applies).
+  const collectionAvailable = subtotalPence <= COLLECTION_MAX_SUBTOTAL_PENCE;
 
   const [form, setForm] = useState({
     customer_name: '',
@@ -26,6 +32,9 @@ export default function CheckoutPage() {
     postcode: '',
     order_notes: '',
   });
+  const [fulfilment, setFulfilment] = useState<FulfilmentMethod>(
+    collectionAvailable ? 'collection' : 'delivery'
+  );
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -62,6 +71,12 @@ export default function CheckoutPage() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           ...form,
+          fulfilment_method: fulfilment,
+          // For collection there is no delivery address — the API records
+          // the collection point instead. Only send address fields for delivery.
+          ...(fulfilment === 'collection'
+            ? { address_line1: '', address_line2: '', city: '', county: '', postcode: '' }
+            : {}),
           items: lines.map((l) => ({ product_id: l.product_id, quantity: l.quantity })),
         }),
       });
@@ -99,7 +114,9 @@ export default function CheckoutPage() {
     <div className="min-h-screen">
       <Header />
       <div className="mx-auto max-w-2xl px-6 py-16">
-        <h1 className="mb-2 font-display text-3xl font-extrabold text-paper">Delivery details</h1>
+        <h1 className="mb-2 font-display text-3xl font-extrabold text-paper">
+          {fulfilment === 'collection' ? 'Collection details' : 'Delivery details'}
+        </h1>
         <p className="mb-2 text-ash">
           We&apos;ll generate an invoice and send it to you. Ashco Wholesale will contact you to
           confirm the order and arrange payment.
@@ -110,6 +127,78 @@ export default function CheckoutPage() {
         </p>
 
         <form onSubmit={handleSubmit} className="space-y-6">
+          <div>
+            <span className="mb-2 block text-sm font-medium text-ash">
+              How would you like to get your order? <span className="text-signal">*</span>
+            </span>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2" role="radiogroup">
+              <label
+                className={`cursor-pointer rounded-2xl border-2 p-4 transition ${
+                  fulfilment === 'collection'
+                    ? 'border-paper bg-panel'
+                    : 'border-line bg-panel opacity-90 hover:border-ash'
+                }`}
+              >
+                <input
+                  type="radio"
+                  name="fulfilment"
+                  value="collection"
+                  checked={fulfilment === 'collection'}
+                  disabled={!collectionAvailable}
+                  onChange={() => setFulfilment('collection')}
+                  className="sr-only"
+                />
+                <span className="block font-display font-bold text-paper">Collect from shop</span>
+                <span className="mt-1 block text-sm text-ash">
+                  {COLLECTION_POINT.name}
+                  <br />
+                  {COLLECTION_POINT.address_line1}, {COLLECTION_POINT.city}{' '}
+                  {COLLECTION_POINT.postcode}
+                  <br />
+                  Tel: {COLLECTION_POINT.phone}
+                </span>
+                <span className="mt-2 block text-sm font-medium text-signal">
+                  No delivery fee — free to collect
+                </span>
+                {!collectionAvailable && (
+                  <span className="mt-2 block text-sm text-ash">
+                    Collection is for orders of £500 or less.
+                  </span>
+                )}
+              </label>
+
+              <label
+                className={`cursor-pointer rounded-2xl border-2 p-4 transition ${
+                  fulfilment === 'delivery'
+                    ? 'border-paper bg-panel'
+                    : 'border-line bg-panel opacity-90 hover:border-ash'
+                }`}
+              >
+                <input
+                  type="radio"
+                  name="fulfilment"
+                  value="delivery"
+                  checked={fulfilment === 'delivery'}
+                  onChange={() => setFulfilment('delivery')}
+                  className="sr-only"
+                />
+                <span className="block font-display font-bold text-paper">Deliver to me</span>
+                <span className="mt-1 block text-sm text-ash">
+                  Delivered personally by the shop — not a courier.
+                </span>
+                <span className="mt-2 block text-sm font-medium text-signal">
+                  No delivery charge is added at checkout. The delivery charge will be confirmed
+                  when the shop contacts you to confirm your order.
+                </span>
+              </label>
+            </div>
+            {!collectionAvailable && (
+              <p className="mt-3 text-sm text-ash">
+                Your order is over £500, so it will be delivered personally by the shop.
+              </p>
+            )}
+          </div>
+
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <Field label="Full name" required>
               <input
@@ -141,54 +230,70 @@ export default function CheckoutPage() {
             />
           </Field>
 
-          <Field label="Address line 1" required>
-            <input
-              required
-              value={form.address_line1}
-              onChange={(e) => update('address_line1', e.target.value)}
-              className="input"
-              placeholder="14 Warehouse Road"
-            />
-          </Field>
+          {fulfilment === 'delivery' && (
+            <>
+              <Field label="Address line 1" required>
+                <input
+                  required
+                  value={form.address_line1}
+                  onChange={(e) => update('address_line1', e.target.value)}
+                  className="input"
+                  placeholder="14 Warehouse Road"
+                />
+              </Field>
 
-          <Field label="Address line 2">
-            <input
-              value={form.address_line2}
-              onChange={(e) => update('address_line2', e.target.value)}
-              className="input"
-              placeholder="Unit 3"
-            />
-          </Field>
+              <Field label="Address line 2">
+                <input
+                  value={form.address_line2}
+                  onChange={(e) => update('address_line2', e.target.value)}
+                  className="input"
+                  placeholder="Unit 3"
+                />
+              </Field>
 
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <Field label="Town / City" required>
-              <input
-                required
-                value={form.city}
-                onChange={(e) => update('city', e.target.value)}
-                className="input"
-                placeholder="Coventry"
-              />
-            </Field>
-            <Field label="County">
-              <input
-                value={form.county}
-                onChange={(e) => update('county', e.target.value)}
-                className="input"
-                placeholder="Warwickshire"
-              />
-            </Field>
-          </div>
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <Field label="Town / City" required>
+                  <input
+                    required
+                    value={form.city}
+                    onChange={(e) => update('city', e.target.value)}
+                    className="input"
+                    placeholder="Coventry"
+                  />
+                </Field>
+                <Field label="County">
+                  <input
+                    value={form.county}
+                    onChange={(e) => update('county', e.target.value)}
+                    className="input"
+                    placeholder="Warwickshire"
+                  />
+                </Field>
+              </div>
 
-          <Field label="Postcode" required>
-            <input
-              required
-              value={form.postcode}
-              onChange={(e) => update('postcode', e.target.value.toUpperCase())}
-              className="input"
-              placeholder="CV1 5FB"
-            />
-          </Field>
+              <Field label="Postcode" required>
+                <input
+                  required
+                  value={form.postcode}
+                  onChange={(e) => update('postcode', e.target.value.toUpperCase())}
+                  className="input"
+                  placeholder="CV1 5FB"
+                />
+              </Field>
+            </>
+          )}
+
+          {fulfilment === 'collection' && (
+            <div className="rounded-2xl border border-line bg-panel p-5">
+              <p className="text-sm text-ash">
+                You&apos;ll collect your order from{' '}
+                <span className="font-bold text-paper">{COLLECTION_POINT.name}</span>,{' '}
+                {COLLECTION_POINT.address_line1}, {COLLECTION_POINT.city}{' '}
+                {COLLECTION_POINT.postcode}. The shop will contact you to confirm when it&apos;s
+                ready.
+              </p>
+            </div>
+          )}
 
           <Field label="Order notes">
             <textarea
@@ -208,7 +313,10 @@ export default function CheckoutPage() {
               </span>
             </div>
             <p className="mt-2 text-sm text-ash">
-              You pay the subtotal above. No delivery charge is added at checkout.
+              You pay the subtotal above.{' '}
+              {fulfilment === 'collection'
+                ? 'No delivery charge — collect from the shop.'
+                : 'No delivery charge is added at checkout. The delivery charge will be confirmed when the shop contacts you.'}
             </p>
           </div>
 

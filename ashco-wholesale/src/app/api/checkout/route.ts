@@ -3,11 +3,15 @@ import { createAdminClient } from '@/lib/supabase/admin';
 import { generateInvoicePdf } from '@/lib/pdf';
 import { sendInvoiceEmails } from '@/lib/email';
 import {
+  COLLECTION_MAX_SUBTOTAL_PENCE,
+  COLLECTION_POINT,
+  COLLECTION_POINT_ADDRESS,
   isLikelyUkPostcode,
   MAX_ORDER_SUBTOTAL_PENCE,
   MIN_ORDER_SUBTOTAL_PENCE,
   VAT_RATE,
   type CheckoutPayload,
+  type FulfilmentMethod,
   type Order,
   type OrderItem,
 } from '@/lib/types';
@@ -22,11 +26,22 @@ export async function POST(request: Request) {
   if (!body.customer_name?.trim() || !body.customer_email?.trim()) {
     return NextResponse.json({ error: 'Name and email are required.' }, { status: 400 });
   }
-  if (!body.address_line1?.trim() || !body.city?.trim() || !body.postcode?.trim()) {
-    return NextResponse.json({ error: 'A full UK delivery address is required.' }, { status: 400 });
+  const fulfilment: FulfilmentMethod = body.fulfilment_method;
+  if (fulfilment !== 'collection' && fulfilment !== 'delivery') {
+    return NextResponse.json(
+      { error: 'Please choose collection or delivery.' },
+      { status: 400 }
+    );
   }
-  if (!isLikelyUkPostcode(body.postcode)) {
-    return NextResponse.json({ error: 'That doesn\u2019t look like a valid UK postcode.' }, { status: 400 });
+  // A delivery address is only needed for delivery — collection orders are
+  // picked up from the shop, so the API records the collection point instead.
+  if (fulfilment === 'delivery') {
+    if (!body.address_line1?.trim() || !body.city?.trim() || !body.postcode?.trim()) {
+      return NextResponse.json({ error: 'A full UK delivery address is required.' }, { status: 400 });
+    }
+    if (!isLikelyUkPostcode(body.postcode)) {
+      return NextResponse.json({ error: 'That doesn\u2019t look like a valid UK postcode.' }, { status: 400 });
+    }
   }
 
   const supabase = createAdminClient();
@@ -86,6 +101,15 @@ export async function POST(request: Request) {
     );
   }
 
+  // --- Fulfilment rule (subtotal before VAT, owner-confirmed 6 Dec 2026) ---
+  // Orders of £100–£500 can be collected; orders over £500 are delivered.
+  if (fulfilment === 'collection' && subtotal_pence > COLLECTION_MAX_SUBTOTAL_PENCE) {
+    return NextResponse.json(
+      { error: 'Collection is for orders of £500 or less. Orders over £500 are delivered.' },
+      { status: 400 }
+    );
+  }
+
   // --- Generate a human-readable invoice number ---------------------------
   const { data: seqData, error: seqError } = await supabase.rpc('nextval_invoice_number');
   let invoiceNumber: string;
@@ -102,22 +126,42 @@ export async function POST(request: Request) {
   // those columns existed — if the live database doesn't have them yet, the
   // insert is retried without them so the order still goes through.
   // Run supabase/migrations/20261206_county_order_notes.sql to add them.
+  // Same for fulfilment_method / collection_point — see
+  // supabase/migrations/20261206_fulfilment.sql.
+  //
+  // For collection orders there is no delivery address: the collection point
+  // is stored in the address fields (the shop is where the order is picked
+  // up from), and the emails, invoice and admin view all branch on
+  // fulfilment_method to say "collect from" instead of "deliver to".
+  // NOTE: county stays out of the base insert — the live DB may not have
+  // that column yet, and the retry below must work without it.
+  const deliveryAddress = {
+    address_line1: body.address_line1!.trim(),
+    address_line2: body.address_line2?.trim() || null,
+    city: body.city!.trim(),
+    postcode: body.postcode!.trim().toUpperCase(),
+  };
+  const collectionAddress = {
+    address_line1: COLLECTION_POINT.name,
+    address_line2: COLLECTION_POINT.address_line1,
+    city: COLLECTION_POINT.city,
+    postcode: COLLECTION_POINT.postcode,
+  };
   const orderInsertBase = {
     invoice_number: invoiceNumber,
     customer_name: body.customer_name.trim(),
     customer_email: body.customer_email.trim(),
     customer_phone: body.customer_phone?.trim() || null,
-    address_line1: body.address_line1.trim(),
-    address_line2: body.address_line2?.trim() || null,
-    city: body.city.trim(),
-    postcode: body.postcode.trim().toUpperCase(),
+    ...(fulfilment === 'collection' ? collectionAddress : deliveryAddress),
     subtotal_pence,
     vat_pence,
     status: 'pending',
   };
   const orderInsert = {
     ...orderInsertBase,
-    county: body.county?.trim() || null,
+    fulfilment_method: fulfilment,
+    collection_point: fulfilment === 'collection' ? COLLECTION_POINT_ADDRESS : null,
+    county: fulfilment === 'collection' ? COLLECTION_POINT.county : body.county?.trim() || null,
     order_notes: body.order_notes?.trim() || null,
   };
 
@@ -127,9 +171,12 @@ export async function POST(request: Request) {
     .select()
     .single();
 
-  if (orderError && /county|order_notes/i.test(orderError.message || '')) {
+  if (
+    orderError &&
+    /county|order_notes|fulfilment_method|collection_point/i.test(orderError.message || '')
+  ) {
     console.error(
-      'Order insert failed on county/order_notes columns, retrying without them:',
+      'Order insert failed on county/order_notes/fulfilment columns, retrying without them:',
       orderError.message
     );
     const retry = await supabase

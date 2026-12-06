@@ -266,6 +266,11 @@ export function OrdersKanban({
                       {items.length} item{items.length !== 1 ? 's' : ''} ·{' '}
                       {new Date(order.created_at).toLocaleDateString('en-GB')}
                     </p>
+                    <p className="mb-1 text-xs font-bold text-paper">
+                      {order.fulfilment_method === 'collection'
+                        ? 'Collect from shop'
+                        : 'Delivery'}
+                    </p>
                     <p className="mb-3 font-display font-bold text-signal">{formatGBP(total)}</p>
 
                     <button
@@ -336,12 +341,32 @@ export function OrdersKanban({
               {viewingOrder.customer_phone && (
                 <p className="text-sm text-ash">{viewingOrder.customer_phone}</p>
               )}
-              <p className="mt-2 text-sm text-ash">
-                {viewingOrder.address_line1}
-                {viewingOrder.address_line2 ? `, ${viewingOrder.address_line2}` : ''}
-                <br />
-                {viewingOrder.city}, {viewingOrder.postcode}
+              <p className="mt-2 text-sm font-bold text-paper">
+                {viewingOrder.fulfilment_method === 'collection'
+                  ? 'Collect from shop'
+                  : 'Delivery'}
               </p>
+              <p className="mt-1 text-sm text-ash">
+                {viewingOrder.fulfilment_method === 'collection' ? (
+                  <>
+                    {viewingOrder.collection_point ||
+                      'Ashco Wholesale Ltd, 11 London Road, Horndean PO8 0BN'}
+                  </>
+                ) : (
+                  <>
+                    {viewingOrder.address_line1}
+                    {viewingOrder.address_line2 ? `, ${viewingOrder.address_line2}` : ''}
+                    <br />
+                    {viewingOrder.city}, {viewingOrder.postcode}
+                  </>
+                )}
+              </p>
+              {viewingOrder.order_notes && (
+                <p className="mt-2 text-sm text-ash">
+                  <span className="font-bold text-paper">Notes: </span>
+                  {viewingOrder.order_notes}
+                </p>
+              )}
             </div>
 
             <div className="mb-4 divide-y divide-line border-t border-line pt-2">
