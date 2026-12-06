@@ -52,6 +52,10 @@ export const SUGGESTED_SUBCATEGORIES: Record<string, string[]> = {
 // UK standard VAT rate. Change this one number if the rate ever changes.
 export const VAT_RATE = 0.2;
 
+// Order limits, applied to the subtotal BEFORE VAT (confirmed by the shop owner, 6 Dec 2026).
+export const MIN_ORDER_SUBTOTAL_PENCE = 10000; // £100
+export const MAX_ORDER_SUBTOTAL_PENCE = 1000000; // £10,000
+
 export type Product = {
   id: string;
   name: string;
@@ -81,7 +85,9 @@ export type CheckoutPayload = {
   address_line1: string;
   address_line2: string;
   city: string;
+  county?: string;
   postcode: string;
+  order_notes?: string;
 };
 
 export type Order = {
@@ -93,7 +99,9 @@ export type Order = {
   address_line1: string;
   address_line2: string | null;
   city: string;
+  county: string | null;
   postcode: string;
+  order_notes: string | null;
   status: string;
   subtotal_pence: number;
   vat_pence: number;

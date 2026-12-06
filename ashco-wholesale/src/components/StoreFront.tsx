@@ -2,25 +2,11 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
+import Link from 'next/link';
 import { ProductCard } from './ProductCard';
 import { useCart } from './CartProvider';
+import { groupProducts } from '@/lib/products';
 import { formatGBP, TAG_LABELS, type Product, type ProductTag } from '@/lib/types';
-
-function groupProducts(products: Product[]) {
-  const groups = new Map<string, { title: string; varieties: Product[] }>();
-  for (const product of products) {
-    // In the product editor, use "Range - Flavour" for related items.
-    const match = product.name.trim().match(/^(.+?)\s+[-–—]\s+(\S.*)$/);
-    const title = match?.[1].trim() || (/\bmonster\b/i.test(product.name) ? 'Monster' : '');
-    const key = title
-      ? JSON.stringify([(product.category || '').trim().toLowerCase(), title.toLowerCase()])
-      : product.id;
-    const group = groups.get(key);
-    if (group) group.varieties.push(product);
-    else groups.set(key, { title, varieties: [product] });
-  }
-  return Array.from(groups.entries());
-}
 
 function VarietyListing({ title, varieties }: { title: string; varieties: Product[] }) {
   const { addItem } = useCart();
@@ -31,18 +17,32 @@ function VarietyListing({ title, varieties }: { title: string; varieties: Produc
     <details className="self-start overflow-hidden rounded-2xl border border-line bg-panel">
       <summary className="cursor-pointer list-none focus-visible:outline-signal">
         {cover?.image_url && (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img src={cover.image_url} alt="" className="aspect-square w-full object-cover" />
+          <Link href={`/product/${varieties[0].id}`} className="block" aria-label={`View ${title}`}>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={cover.image_url} alt="" className="aspect-square w-full object-cover" />
+          </Link>
         )}
         <span className="block p-3 font-display font-bold text-paper sm:p-5">
-          {title}
+          <Link href={`/product/${varieties[0].id}`} className="hover:text-signal">
+            {title}
+          </Link>
           <span className="mt-1 block text-sm text-signal">Choose varieties ({varieties.length}) ▾</span>
+          <Link
+            href={`/product/${varieties[0].id}`}
+            className="mt-1 block text-sm font-medium text-ash hover:text-signal"
+          >
+            View product →
+          </Link>
         </span>
       </summary>
       <ul className="divide-y divide-line border-t border-line">
         {varieties.map((product) => (
           <li key={product.id} className="space-y-2 p-3">
-            <p className="font-bold text-paper">{product.name}</p>
+            <p className="font-bold text-paper">
+              <Link href={`/product/${product.id}`} className="hover:text-signal">
+                {product.name}
+              </Link>
+            </p>
             <p className="text-sm text-signal">{formatGBP(product.price_pence)}</p>
             {product.in_stock ? (
               <form className="flex flex-wrap items-end gap-2" onSubmit={(event) => {

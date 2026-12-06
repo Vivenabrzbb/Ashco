@@ -5,7 +5,11 @@ import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { Header } from '@/components/Header';
 import { useCart } from '@/components/CartProvider';
-import { formatGBP } from '@/lib/types';
+import {
+  formatGBP,
+  MAX_ORDER_SUBTOTAL_PENCE,
+  MIN_ORDER_SUBTOTAL_PENCE,
+} from '@/lib/types';
 
 export default function CheckoutPage() {
   const { lines, subtotalPence, clear } = useCart();
@@ -18,10 +22,16 @@ export default function CheckoutPage() {
     address_line1: '',
     address_line2: '',
     city: '',
+    county: '',
     postcode: '',
+    order_notes: '',
   });
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  const belowMin = subtotalPence < MIN_ORDER_SUBTOTAL_PENCE;
+  const aboveMax = subtotalPence > MAX_ORDER_SUBTOTAL_PENCE;
+  const outOfRange = belowMin || aboveMax;
 
   function update(field: keyof typeof form, value: string) {
     setForm((prev) => ({ ...prev, [field]: value }));
@@ -30,6 +40,20 @@ export default function CheckoutPage() {
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
+
+    if (belowMin) {
+      setError(
+        `Minimum order is £100 before VAT. Add ${formatGBP(
+          MIN_ORDER_SUBTOTAL_PENCE - subtotalPence
+        )} more to your basket.`
+      );
+      return;
+    }
+    if (aboveMax) {
+      setError('Maximum order is £10,000 before VAT. Please remove items from your basket.');
+      return;
+    }
+
     setSubmitting(true);
 
     try {
@@ -76,9 +100,13 @@ export default function CheckoutPage() {
       <Header />
       <div className="mx-auto max-w-2xl px-6 py-16">
         <h1 className="mb-2 font-display text-3xl font-extrabold text-paper">Delivery details</h1>
-        <p className="mb-10 text-ash">
+        <p className="mb-2 text-ash">
           We&apos;ll generate an invoice and send it to you. Ashco Wholesale will contact you to
           confirm the order and arrange payment.
+        </p>
+        <p className="mb-10 text-sm font-medium text-signal">
+          Invoice-only checkout — pay by invoice after your order is confirmed. No card payment is
+          taken online.
         </p>
 
         <form onSubmit={handleSubmit} className="space-y-6">
@@ -142,16 +170,35 @@ export default function CheckoutPage() {
                 placeholder="Coventry"
               />
             </Field>
-            <Field label="Postcode" required>
+            <Field label="County">
               <input
-                required
-                value={form.postcode}
-                onChange={(e) => update('postcode', e.target.value.toUpperCase())}
+                value={form.county}
+                onChange={(e) => update('county', e.target.value)}
                 className="input"
-                placeholder="CV1 5FB"
+                placeholder="Warwickshire"
               />
             </Field>
           </div>
+
+          <Field label="Postcode" required>
+            <input
+              required
+              value={form.postcode}
+              onChange={(e) => update('postcode', e.target.value.toUpperCase())}
+              className="input"
+              placeholder="CV1 5FB"
+            />
+          </Field>
+
+          <Field label="Order notes">
+            <textarea
+              value={form.order_notes}
+              onChange={(e) => update('order_notes', e.target.value)}
+              className="input"
+              rows={3}
+              placeholder="Please leave at the front desk…"
+            />
+          </Field>
 
           <div className="rounded-2xl border border-line bg-panel p-5">
             <div className="flex items-center justify-between">
@@ -160,7 +207,22 @@ export default function CheckoutPage() {
                 {formatGBP(subtotalPence)}
               </span>
             </div>
+            <p className="mt-2 text-sm text-ash">
+              You pay the subtotal above. No delivery charge is added at checkout.
+            </p>
           </div>
+
+          {belowMin && (
+            <p className="rounded-xl border border-signal/40 bg-signal/10 p-4 text-sm text-signal">
+              Minimum order is £100 before VAT. Add{' '}
+              {formatGBP(MIN_ORDER_SUBTOTAL_PENCE - subtotalPence)} more to check out.
+            </p>
+          )}
+          {aboveMax && (
+            <p className="rounded-xl border border-signal/40 bg-signal/10 p-4 text-sm text-signal">
+              Maximum order is £10,000 before VAT. Please remove items to check out.
+            </p>
+          )}
 
           {error && (
             <p className="rounded-xl border border-signal/40 bg-signal/10 p-4 text-sm text-signal">
@@ -170,7 +232,7 @@ export default function CheckoutPage() {
 
           <button
             type="submit"
-            disabled={submitting}
+            disabled={submitting || outOfRange}
             className="w-full rounded-full bg-signal py-4 text-center font-display font-bold text-ink transition hover:bg-signalDim disabled:cursor-not-allowed disabled:opacity-60"
           >
             {submitting ? 'Placing order…' : 'Place order & generate invoice'}

@@ -2,7 +2,15 @@ import { NextResponse } from 'next/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { generateInvoicePdf } from '@/lib/pdf';
 import { sendInvoiceEmails } from '@/lib/email';
-import { isLikelyUkPostcode, VAT_RATE, type CheckoutPayload, type Order, type OrderItem } from '@/lib/types';
+import {
+  isLikelyUkPostcode,
+  MAX_ORDER_SUBTOTAL_PENCE,
+  MIN_ORDER_SUBTOTAL_PENCE,
+  VAT_RATE,
+  type CheckoutPayload,
+  type Order,
+  type OrderItem,
+} from '@/lib/types';
 
 export async function POST(request: Request) {
   const body: CheckoutPayload = await request.json();
@@ -64,6 +72,20 @@ export async function POST(request: Request) {
   const subtotal_pence = lineItems.reduce((sum, li) => sum + li.unit_price_pence * li.quantity, 0);
   const vat_pence = lineItems.reduce((sum, li) => sum + li.vat_pence, 0);
 
+  // --- Order limits (subtotal before VAT) --------------------------------
+  if (subtotal_pence < MIN_ORDER_SUBTOTAL_PENCE) {
+    return NextResponse.json(
+      { error: 'Minimum order is £100 before VAT. Please add more items to your basket.' },
+      { status: 400 }
+    );
+  }
+  if (subtotal_pence > MAX_ORDER_SUBTOTAL_PENCE) {
+    return NextResponse.json(
+      { error: 'Maximum order is £10,000 before VAT. Please remove items from your basket.' },
+      { status: 400 }
+    );
+  }
+
   // --- Generate a human-readable invoice number ---------------------------
   const { data: seqData, error: seqError } = await supabase.rpc('nextval_invoice_number');
   let invoiceNumber: string;
@@ -75,23 +97,49 @@ export async function POST(request: Request) {
   }
 
   // --- Insert order + items -------------------------------------------
-  const { data: order, error: orderError } = await supabase
+  // County and order notes come from the checkout form. The live checkout
+  // already collects them, but the repo's schema was last updated before
+  // those columns existed — if the live database doesn't have them yet, the
+  // insert is retried without them so the order still goes through.
+  // Run supabase/migrations/20261206_county_order_notes.sql to add them.
+  const orderInsertBase = {
+    invoice_number: invoiceNumber,
+    customer_name: body.customer_name.trim(),
+    customer_email: body.customer_email.trim(),
+    customer_phone: body.customer_phone?.trim() || null,
+    address_line1: body.address_line1.trim(),
+    address_line2: body.address_line2?.trim() || null,
+    city: body.city.trim(),
+    postcode: body.postcode.trim().toUpperCase(),
+    subtotal_pence,
+    vat_pence,
+    status: 'pending',
+  };
+  const orderInsert = {
+    ...orderInsertBase,
+    county: body.county?.trim() || null,
+    order_notes: body.order_notes?.trim() || null,
+  };
+
+  let { data: order, error: orderError } = await supabase
     .from('orders')
-    .insert({
-      invoice_number: invoiceNumber,
-      customer_name: body.customer_name.trim(),
-      customer_email: body.customer_email.trim(),
-      customer_phone: body.customer_phone?.trim() || null,
-      address_line1: body.address_line1.trim(),
-      address_line2: body.address_line2?.trim() || null,
-      city: body.city.trim(),
-      postcode: body.postcode.trim().toUpperCase(),
-      subtotal_pence,
-      vat_pence,
-      status: 'pending',
-    })
+    .insert(orderInsert)
     .select()
     .single();
+
+  if (orderError && /county|order_notes/i.test(orderError.message || '')) {
+    console.error(
+      'Order insert failed on county/order_notes columns, retrying without them:',
+      orderError.message
+    );
+    const retry = await supabase
+      .from('orders')
+      .insert(orderInsertBase)
+      .select()
+      .single();
+    order = retry.data;
+    orderError = retry.error;
+  }
 
   if (orderError || !order) {
     return NextResponse.json({ error: 'Could not create your order. Please try again.' }, { status: 500 });
