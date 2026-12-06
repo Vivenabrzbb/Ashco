@@ -9,6 +9,7 @@ create table if not exists products (
   price_pence integer not null check (price_pence >= 0), -- store money as integer pence, avoids float rounding
   image_url text,
   in_stock boolean not null default true,
+  is_trending boolean not null default false, -- flagged in /admin; shows in the "Trending now" banner
   created_at timestamptz not null default now()
 );
 

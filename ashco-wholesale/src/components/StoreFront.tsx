@@ -4,13 +4,13 @@ import { useEffect, useMemo, useState } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { ProductCard } from './ProductCard';
-import { useCart } from './CartProvider';
 import { groupProducts } from '@/lib/products';
 import { formatGBP, TAG_LABELS, type Product, type ProductTag } from '@/lib/types';
 
+// Flavour rows link through to the product page to choose — flavour and
+// quantity are picked there, not added straight from this list.
+// (Changed 6 Dec 2026 at the shop owner's request.)
 function VarietyListing({ title, varieties }: { title: string; varieties: Product[] }) {
-  const { addItem } = useCart();
-  const [notice, setNotice] = useState('');
   const cover = varieties.find((product) => product.image_url);
 
   return (
@@ -45,28 +45,16 @@ function VarietyListing({ title, varieties }: { title: string; varieties: Produc
             </p>
             <p className="text-sm text-signal">{formatGBP(product.price_pence)}</p>
             {product.in_stock ? (
-              <form className="flex flex-wrap items-end gap-2" onSubmit={(event) => {
-                event.preventDefault();
-                const quantity = Number(new FormData(event.currentTarget).get('quantity'));
-                if (!Number.isSafeInteger(quantity) || quantity < 1) return;
-                addItem({ product_id: product.id, name: product.name, price_pence: product.price_pence }, quantity);
-                setNotice(`Added ${quantity} × ${product.name} to your basket.`);
-              }}>
-                <label className="text-xs text-ash">
-                  Quantity
-                  <input type="number" name="quantity" min="1" step="1" defaultValue="1" required
-                    aria-label={`Quantity for ${product.name}`}
-                    className="mt-1 block w-16 rounded border border-line bg-panel p-2 text-sm text-paper" />
-                </label>
-                <button className="rounded-full bg-signal px-3 py-2 text-xs font-bold text-ink">
-                  Add to basket
-                </button>
-              </form>
+              <Link
+                href={`/product/${product.id}`}
+                className="inline-block rounded-full bg-signal px-3 py-2 text-xs font-bold text-ink"
+              >
+                View product →
+              </Link>
             ) : <p className="text-sm text-ash">Out of stock</p>}
           </li>
         ))}
       </ul>
-      <p role="status" className="px-3 text-sm text-paper">{notice}</p>
     </details>
   );
 }

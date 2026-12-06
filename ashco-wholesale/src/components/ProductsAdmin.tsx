@@ -16,6 +16,7 @@ const emptyForm = {
   price: '',
   image_url: '',
   in_stock: true,
+  is_trending: false,
   tag: 'none' as ProductTag,
   category: '',
   subcategory: '',
@@ -38,6 +39,7 @@ export function ProductsAdmin({ initialProducts }: { initialProducts: Product[] 
       price: (product.price_pence / 100).toString(),
       image_url: product.image_url || '',
       in_stock: product.in_stock,
+      is_trending: product.is_trending || false,
       tag: product.tag || 'none',
       category: product.category || '',
       subcategory: product.subcategory || '',
@@ -91,6 +93,7 @@ export function ProductsAdmin({ initialProducts }: { initialProducts: Product[] 
       price_pence: Math.round(priceNum * 100),
       image_url: form.image_url || null,
       in_stock: form.in_stock,
+      is_trending: form.is_trending,
       tag: form.tag,
       category: form.category.trim() || 'Uncategorised',
       subcategory: form.subcategory.trim() || null,
@@ -253,6 +256,16 @@ export function ProductsAdmin({ initialProducts }: { initialProducts: Product[] 
           <label className="flex items-center gap-2">
             <input
               type="checkbox"
+              checked={form.is_trending}
+              onChange={(e) => setForm((p) => ({ ...p, is_trending: e.target.checked }))}
+              className="h-4 w-4 accent-signal"
+            />
+            <span className="text-sm text-ash">Trending — show in the “Trending now” banner on the homepage</span>
+          </label>
+
+          <label className="flex items-center gap-2">
+            <input
+              type="checkbox"
               checked={form.vat_exempt}
               onChange={(e) => setForm((p) => ({ ...p, vat_exempt: e.target.checked }))}
               className="h-4 w-4 accent-signal"
@@ -320,7 +333,14 @@ export function ProductsAdmin({ initialProducts }: { initialProducts: Product[] 
                 )}
               </div>
               <div className="flex-1">
-                <p className="font-display font-bold text-paper">{product.name}</p>
+                <p className="font-display font-bold text-paper">
+                  {product.name}
+                  {product.is_trending && (
+                    <span className="ml-2 rounded-full bg-signal/20 px-2 py-0.5 text-xs font-bold text-signal">
+                      Trending
+                    </span>
+                  )}
+                </p>
                 <p className="text-sm text-ash">
                   {formatGBP(product.price_pence)} · {product.category || 'Uncategorised'}
                   {product.subcategory ? ` / ${product.subcategory}` : ''}

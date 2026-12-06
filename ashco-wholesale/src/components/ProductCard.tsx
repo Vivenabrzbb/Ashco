@@ -1,23 +1,12 @@
 'use client';
 
 import Link from 'next/link';
-import { useCart } from './CartProvider';
 import { formatGBP, TAG_LABELS, type Product } from '@/lib/types';
 
+// Tapping a card goes to the product page — flavour and quantity are
+// chosen there, not from the card. (Changed 6 Dec 2026 at the shop
+// owner's request: no direct add-to-basket from a card.)
 export function ProductCard({ product }: { product: Product }) {
-  const { lines, addItem, setQuantity } = useCart();
-
-  const inCart = lines.find((l) => l.product_id === product.id);
-  const quantity = inCart?.quantity ?? 0;
-
-  function handleAdd() {
-    addItem({
-      product_id: product.id,
-      name: product.name,
-      price_pence: product.price_pence,
-    });
-  }
-
   return (
     <div className="group flex flex-col rounded-2xl border border-line bg-panel transition hover:border-signal/50">
       <Link
@@ -72,33 +61,13 @@ export function ProductCard({ product }: { product: Product }) {
             <span className="w-fit rounded-full bg-line px-3 py-1.5 text-xs font-bold text-ash sm:px-4 sm:py-2 sm:text-sm">
               Unavailable
             </span>
-          ) : quantity === 0 ? (
-            <button
-              onClick={handleAdd}
-              className="w-full touch-manipulation select-none rounded-full bg-signal px-3 py-2 text-xs font-bold text-ink transition hover:bg-signalDim active:scale-95 sm:w-auto sm:px-4 sm:py-2 sm:text-sm"
-            >
-              Add to cart
-            </button>
           ) : (
-            <div className="flex w-full touch-manipulation select-none items-center justify-between gap-1 rounded-full border border-signal bg-signal/10 px-1 py-1 sm:w-auto sm:justify-center sm:gap-3">
-              <button
-                onClick={() => setQuantity(product.id, quantity - 1)}
-                className="flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-full text-base font-bold text-signal hover:bg-signal/20 active:scale-90 sm:h-8 sm:w-8 sm:text-lg"
-                aria-label={`Decrease quantity of ${product.name}`}
-              >
-                −
-              </button>
-              <span className="min-w-[1rem] text-center font-display text-sm font-bold text-paper sm:min-w-[1.25rem] sm:text-base">
-                {quantity}
-              </span>
-              <button
-                onClick={() => setQuantity(product.id, quantity + 1)}
-                className="flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-full text-base font-bold text-signal hover:bg-signal/20 active:scale-90 sm:h-8 sm:w-8 sm:text-lg"
-                aria-label={`Increase quantity of ${product.name}`}
-              >
-                +
-              </button>
-            </div>
+            <Link
+              href={`/product/${product.id}`}
+              className="w-fit rounded-full bg-signal px-3 py-2 text-xs font-bold text-ink transition hover:bg-signalDim sm:px-4 sm:py-2 sm:text-sm"
+            >
+              View product →
+            </Link>
           )}
         </div>
       </div>
